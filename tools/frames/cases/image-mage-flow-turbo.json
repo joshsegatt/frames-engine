@@ -1,0 +1,95 @@
+{
+ "10": {
+  "class_type": "SaveImageAdvanced",
+  "inputs": {
+   "images": [
+    "12:8",
+    0
+   ],
+   "filename_prefix": "FramesEquality/image-mage-flow-turbo",
+   "format": "png",
+   "format.bit_depth": "8-bit",
+   "format.input_color_space": "sRGB",
+   "format.channels": "auto"
+  }
+ },
+ "12:8": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "12:6",
+    0
+   ],
+   "vae": [
+    "12:4",
+    0
+   ]
+  }
+ },
+ "12:6": {
+  "class_type": "KSampler",
+  "inputs": {
+   "model": [
+    "12:1",
+    0
+   ],
+   "seed": 801629365,
+   "steps": 4,
+   "cfg": 1,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "positive": [
+    "12:5",
+    0
+   ],
+   "negative": [
+    "12:5",
+    1
+   ],
+   "latent_image": [
+    "12:5",
+    2
+   ],
+   "denoise": 1
+  }
+ },
+ "12:4": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "mage_flow_vae_bf16.safetensors"
+  }
+ },
+ "12:1": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "mage_flow_turbo_int8_convrot.safetensors",
+   "weight_dtype": "default"
+  }
+ },
+ "12:5": {
+  "class_type": "TextEncodeMageFlowEdit",
+  "inputs": {
+   "clip": [
+    "12:3",
+    0
+   ],
+   "prompt": "a cup of coffee on a wooden table near the window, photo",
+   "negative_prompt": "",
+   "width": 1344,
+   "height": 768,
+   "batch_size": 1,
+   "vae": [
+    "12:4",
+    0
+   ]
+  }
+ },
+ "12:3": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "qwen3vl_4b_fp8_scaled.safetensors",
+   "type": "mage",
+   "device": "default"
+  }
+ }
+}

@@ -1,0 +1,61 @@
+{
+ "in": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "frames_ampliar_1797613386295_155b72.png"
+  }
+ },
+ "model": {
+  "class_type": "UpscaleModelLoader",
+  "inputs": {
+   "model_name": "RealESRGAN_x4plus.safetensors"
+  }
+ },
+ "up": {
+  "class_type": "ImageUpscaleWithModel",
+  "inputs": {
+   "upscale_model": [
+    "model",
+    0
+   ],
+   "image": [
+    "in",
+    0
+   ]
+  }
+ },
+ "half": {
+  "class_type": "ImageScaleBy",
+  "inputs": {
+   "image": [
+    "up",
+    0
+   ],
+   "upscale_method": "lanczos",
+   "scale_by": 0.5
+  }
+ },
+ "cut": {
+  "class_type": "JoinImageWithAlpha",
+  "inputs": {
+   "image": [
+    "half",
+    0
+   ],
+   "alpha": [
+    "in",
+    1
+   ]
+  }
+ },
+ "save": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "images": [
+    "cut",
+    0
+   ],
+   "filename_prefix": "FramesEquality/upscale-realesrgan"
+  }
+ }
+}

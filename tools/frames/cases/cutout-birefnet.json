@@ -1,0 +1,60 @@
+{
+ "in": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "frames_fundo_1797613391545_c32e29.png"
+  }
+ },
+ "model": {
+  "class_type": "LoadBackgroundRemovalModel",
+  "inputs": {
+   "bg_removal_name": "birefnet.safetensors"
+  }
+ },
+ "subject": {
+  "class_type": "RemoveBackground",
+  "inputs": {
+   "bg_removal_model": [
+    "model",
+    0
+   ],
+   "image": [
+    "in",
+    0
+   ],
+   "resolution": 1024
+  }
+ },
+ "background": {
+  "class_type": "InvertMask",
+  "inputs": {
+   "mask": [
+    "subject",
+    0
+   ]
+  }
+ },
+ "cut": {
+  "class_type": "JoinImageWithAlpha",
+  "inputs": {
+   "image": [
+    "in",
+    0
+   ],
+   "alpha": [
+    "background",
+    0
+   ]
+  }
+ },
+ "save": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "images": [
+    "cut",
+    0
+   ],
+   "filename_prefix": "FramesEquality/cutout-birefnet"
+  }
+ }
+}

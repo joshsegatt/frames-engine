@@ -1,0 +1,272 @@
+{
+ "in": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "edit-source.png"
+  }
+ },
+ "crop": {
+  "class_type": "ImageCrop",
+  "inputs": {
+   "image": [
+    "in",
+    0
+   ],
+   "x": 0,
+   "y": 402,
+   "width": 720,
+   "height": 524
+  }
+ },
+ "ready": {
+  "class_type": "ImageScale",
+  "inputs": {
+   "image": [
+    "crop",
+    0
+   ],
+   "upscale_method": "lanczos",
+   "width": 1216,
+   "height": 864,
+   "crop": "disabled"
+  }
+ },
+ "model": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "flux-2-klein-4b-fp8.safetensors",
+   "weight_dtype": "default"
+  }
+ },
+ "clip": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "qwen_3_4b_fp8_mixed.safetensors",
+   "type": "flux2",
+   "device": "default"
+  }
+ },
+ "vae": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "flux2-vae.safetensors"
+  }
+ },
+ "text": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "clip": [
+    "clip",
+    0
+   ],
+   "text": "Write the text \"FRAMES\" as gravado na pedra in image 1, at the place and size shown by image 2. The scene of image 1 continues naturally behind and around it. Keep the rest of image 1 identical. The text must read exactly \"FRAMES\", verbatim, with the same capital letters, accents and punctuation. It appears once. Add no other letters, words, numbers or logos."
+  }
+ },
+ "none": {
+  "class_type": "ConditioningZeroOut",
+  "inputs": {
+   "conditioning": [
+    "text",
+    0
+   ]
+  }
+ },
+ "photoLatent": {
+  "class_type": "VAEEncode",
+  "inputs": {
+   "pixels": [
+    "ready",
+    0
+   ],
+   "vae": [
+    "vae",
+    0
+   ]
+  }
+ },
+ "photoYes": {
+  "class_type": "ReferenceLatent",
+  "inputs": {
+   "conditioning": [
+    "text",
+    0
+   ],
+   "latent": [
+    "photoLatent",
+    0
+   ]
+  }
+ },
+ "photoNo": {
+  "class_type": "ReferenceLatent",
+  "inputs": {
+   "conditioning": [
+    "none",
+    0
+   ],
+   "latent": [
+    "photoLatent",
+    0
+   ]
+  }
+ },
+ "mask": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "frames_mascara_1797613418968_5c62a0.png"
+  }
+ },
+ "markLatent": {
+  "class_type": "VAEEncode",
+  "inputs": {
+   "pixels": [
+    "mask",
+    0
+   ],
+   "vae": [
+    "vae",
+    0
+   ]
+  }
+ },
+ "markYes": {
+  "class_type": "ReferenceLatent",
+  "inputs": {
+   "conditioning": [
+    "photoYes",
+    0
+   ],
+   "latent": [
+    "markLatent",
+    0
+   ]
+  }
+ },
+ "markNo": {
+  "class_type": "ReferenceLatent",
+  "inputs": {
+   "conditioning": [
+    "photoNo",
+    0
+   ],
+   "latent": [
+    "markLatent",
+    0
+   ]
+  }
+ },
+ "room": {
+  "class_type": "LoadImageMask",
+  "inputs": {
+   "image": "frames_folga_1797613420493_307dc5.png",
+   "channel": "red"
+  }
+ },
+ "start": {
+  "class_type": "SetLatentNoiseMask",
+  "inputs": {
+   "samples": [
+    "photoLatent",
+    0
+   ],
+   "mask": [
+    "room",
+    0
+   ]
+  }
+ },
+ "noise": {
+  "class_type": "RandomNoise",
+  "inputs": {
+   "noise_seed": 170175229
+  }
+ },
+ "sampler": {
+  "class_type": "KSamplerSelect",
+  "inputs": {
+   "sampler_name": "euler"
+  }
+ },
+ "steps": {
+  "class_type": "Flux2Scheduler",
+  "inputs": {
+   "steps": 4,
+   "width": 1216,
+   "height": 864
+  }
+ },
+ "guide": {
+  "class_type": "CFGGuider",
+  "inputs": {
+   "model": [
+    "model",
+    0
+   ],
+   "positive": [
+    "markYes",
+    0
+   ],
+   "negative": [
+    "markNo",
+    0
+   ],
+   "cfg": 1
+  }
+ },
+ "run": {
+  "class_type": "SamplerCustomAdvanced",
+  "inputs": {
+   "noise": [
+    "noise",
+    0
+   ],
+   "guider": [
+    "guide",
+    0
+   ],
+   "sampler": [
+    "sampler",
+    0
+   ],
+   "sigmas": [
+    "steps",
+    0
+   ],
+   "latent_image": [
+    "start",
+    0
+   ]
+  }
+ },
+ "decode": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "run",
+    0
+   ],
+   "vae": [
+    "vae",
+    0
+   ]
+  }
+ },
+ "before": {
+  "class_type": "PreviewImage",
+  "inputs": {
+   "images": [
+    "ready",
+    0
+   ]
+  }
+ },
+ "after": {
+  "class_type": "PreviewImage",
+  "inputs": {
+   "images": [
+    "decode",
+    0
+   ]
+  }
+ }
+}

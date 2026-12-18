@@ -25,3 +25,6 @@ filtered-openapi.yaml
 uv.lock
 .comfy_environment
 /previews/
+
+# Frames Engine: equality test reports
+tools/frames/out/

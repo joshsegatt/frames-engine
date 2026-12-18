@@ -1,0 +1,44 @@
+{
+ "clip": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "qwen3vl_4b_fp8_scaled.safetensors",
+   "type": "krea2",
+   "device": "default"
+  }
+ },
+ "rules": {
+  "class_type": "PrimitiveStringMultiline",
+  "inputs": {
+   "value": "You answer in one short sentence."
+  }
+ },
+ "write": {
+  "class_type": "TextGenerateV2",
+  "inputs": {
+   "clip": [
+    "clip",
+    0
+   ],
+   "prompt": "Describe a lighthouse on a cliff at sunset.",
+   "max_length": 120,
+   "sampling_mode": "off",
+   "thinking": false,
+   "use_default_template": true,
+   "mtp": "auto",
+   "system_prompt": [
+    "rules",
+    0
+   ]
+  }
+ },
+ "out": {
+  "class_type": "PreviewAny",
+  "inputs": {
+   "source": [
+    "write",
+    0
+   ]
+  }
+ }
+}

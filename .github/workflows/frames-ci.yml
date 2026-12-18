@@ -1,0 +1,61 @@
+# Frames Engine CI. Replaces the upstream ComfyUI workflows (releases, bots, CLA and secrets that only exist in Comfy-Org).
+# Unlike upstream, a failing test fails the run: the engine ships inside FramesUI.
+name: Frames Engine CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install requirements (CPU PyTorch)
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+          pip install -r tests-unit/requirements.txt
+      - name: Unit tests
+        run: python -m pytest tests-unit
+      - name: Execution tests
+        run: python -m pytest tests/execution -v --skip-timing-checks
+
+  launch:
+    # The server must start and load every built-in node without an error, the way FramesUI starts it.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install requirements (CPU PyTorch)
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+      - name: Start the server and check the log
+        run: |
+          python main.py --cpu --disable-auto-launch --port 8188 > console.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8188/system_stats > /dev/null && break; sleep 2; done
+          curl -sf http://127.0.0.1:8188/object_info > object_info.json
+          python -c "import json; n = len(json.load(open('object_info.json'))); print(n, 'nodes'); assert n > 500"
+          grep -v "Found comfy_kitchen backend triton" console.log > filtered.log || true
+          cat filtered.log
+          if grep -qE "Traceback|IMPORT FAILED|Cannot import" filtered.log; then echo "The server log has an error."; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: console-log
+          path: console.log
+          retention-days: 14

@@ -1,0 +1,194 @@
+{
+ "model": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "flux-2-klein-4b-fp8.safetensors",
+   "weight_dtype": "default"
+  }
+ },
+ "clip": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "qwen_3_4b_fp8_mixed.safetensors",
+   "type": "flux2",
+   "device": "default"
+  }
+ },
+ "vae": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "flux2-vae.safetensors"
+  }
+ },
+ "text": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "clip": [
+    "clip",
+    0
+   ],
+   "text": "Image 1 shows a person. Show this exact same person, with the same face, age, skin texture, hair, facial hair and eyes. A portrait of this person as an astronaut inside a spaceship, soft window light."
+  }
+ },
+ "none": {
+  "class_type": "ConditioningZeroOut",
+  "inputs": {
+   "conditioning": [
+    "text",
+    0
+   ]
+  }
+ },
+ "ref1In": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "frames_referencia_1797613525073_465928.jpg"
+  }
+ },
+ "ref1Fit": {
+  "class_type": "ImageScale",
+  "inputs": {
+   "image": [
+    "ref1In",
+    0
+   ],
+   "upscale_method": "lanczos",
+   "width": 896,
+   "height": 1152,
+   "crop": "disabled"
+  }
+ },
+ "ref1Latent": {
+  "class_type": "VAEEncode",
+  "inputs": {
+   "pixels": [
+    "ref1Fit",
+    0
+   ],
+   "vae": [
+    "vae",
+    0
+   ]
+  }
+ },
+ "ref1Yes": {
+  "class_type": "ReferenceLatent",
+  "inputs": {
+   "conditioning": [
+    "text",
+    0
+   ],
+   "latent": [
+    "ref1Latent",
+    0
+   ]
+  }
+ },
+ "ref1No": {
+  "class_type": "ReferenceLatent",
+  "inputs": {
+   "conditioning": [
+    "none",
+    0
+   ],
+   "latent": [
+    "ref1Latent",
+    0
+   ]
+  }
+ },
+ "start": {
+  "class_type": "EmptyFlux2LatentImage",
+  "inputs": {
+   "width": 1344,
+   "height": 768,
+   "batch_size": 1
+  }
+ },
+ "noise": {
+  "class_type": "RandomNoise",
+  "inputs": {
+   "noise_seed": 3851279768
+  }
+ },
+ "sampler": {
+  "class_type": "KSamplerSelect",
+  "inputs": {
+   "sampler_name": "euler"
+  }
+ },
+ "steps": {
+  "class_type": "Flux2Scheduler",
+  "inputs": {
+   "steps": 4,
+   "width": 1344,
+   "height": 768
+  }
+ },
+ "guide": {
+  "class_type": "CFGGuider",
+  "inputs": {
+   "model": [
+    "model",
+    0
+   ],
+   "positive": [
+    "ref1Yes",
+    0
+   ],
+   "negative": [
+    "ref1No",
+    0
+   ],
+   "cfg": 1
+  }
+ },
+ "run": {
+  "class_type": "SamplerCustomAdvanced",
+  "inputs": {
+   "noise": [
+    "noise",
+    0
+   ],
+   "guider": [
+    "guide",
+    0
+   ],
+   "sampler": [
+    "sampler",
+    0
+   ],
+   "sigmas": [
+    "steps",
+    0
+   ],
+   "latent_image": [
+    "start",
+    0
+   ]
+  }
+ },
+ "decode": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "run",
+    0
+   ],
+   "vae": [
+    "vae",
+    0
+   ]
+  }
+ },
+ "save": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "images": [
+    "decode",
+    0
+   ],
+   "filename_prefix": "FramesEquality/image-klein-reference"
+  }
+ }
+}
