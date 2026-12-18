@@ -4,13 +4,14 @@ The engine of [FramesUI](https://github.com/joshsegatt/FramesUI), the open-sourc
 
 Frames Engine is a fork of [ComfyUI](https://github.com/Comfy-Org/ComfyUI) that follows it closely. The base is ComfyUI, kept as close to upstream as possible so that its updates (new models, fixes, speed) keep coming in; what belongs to FramesUI lives in small, listed layers on top. Workflows and custom nodes made for ComfyUI keep working.
 
-> **Status: phase 1.** This branch is ComfyUI **v0.48.0** with only repository changes (this README, the CI and the files below). FramesUI still runs upstream ComfyUI v0.48.0. The plan is in the FramesUI repository: [`docs/frames-engine.md`](https://github.com/joshsegatt/FramesUI/blob/main/docs/frames-engine.md).
+> **Status: phase 2.** Frames Engine **1.0.0**, based on ComfyUI **v0.48.0**, with the small changes listed in [`PATCHES.md`](PATCHES.md): no bundled web interface or node docs (about 220 MB less to install), the Frames Engine version in the log and in `/system_stats`. The equality test gives the same pixels as upstream. FramesUI still runs upstream ComfyUI v0.48.0. The plan is in the FramesUI repository: [`docs/frames-engine.md`](https://github.com/joshsegatt/FramesUI/blob/main/docs/frames-engine.md).
 
 ## How the repository is organized
 
 - **`upstream`**: a mirror of the ComfyUI release the engine is based on, with no changes.
 - **`main`**: `upstream` plus the Frames Engine changes, each one listed with its reason in [`PATCHES.md`](PATCHES.md).
 - Every Frames Engine release says which ComfyUI release it is based on.
+- `python tools/frames/sync.py v0.49.0` brings in a ComfyUI release: it moves `upstream` to the tag and merges it into `main`, stopping on conflicts.
 
 ## Identical, with proof
 

@@ -51,6 +51,9 @@ jobs:
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:8188/system_stats > /dev/null && break; sleep 2; done
           curl -sf http://127.0.0.1:8188/object_info > object_info.json
           python -c "import json; n = len(json.load(open('object_info.json'))); print(n, 'nodes'); assert n > 500"
+          # Installed from our requirements, so without the ComfyUI web interface: the Frames Engine page and version answer instead.
+          curl -sf http://127.0.0.1:8188/ | grep -q "Frames Engine is running"
+          curl -sf http://127.0.0.1:8188/system_stats | python -c "import json, sys; s = json.load(sys.stdin)['system']; print('Frames Engine', s['frames_engine_version'], 'base ComfyUI', s['comfyui_version'])"
           grep -v "Found comfy_kitchen backend triton" console.log > filtered.log || true
           cat filtered.log
           if grep -qE "Traceback|IMPORT FAILED|Cannot import" filtered.log; then echo "The server log has an error."; exit 1; fi

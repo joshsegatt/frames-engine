@@ -10,8 +10,20 @@ Base: **ComfyUI v0.48.0** (`upstream` branch).
 |---|---|
 | Removed `.github/` (the upstream workflows, scripts and issue and PR templates) and `CODEOWNERS` | They publish releases, run bots and check a CLA with secrets that only exist in Comfy-Org, point people to ComfyUI channels and request reviews from its maintainers. Our own CI is `.github/workflows/frames-ci.yml`, and our templates come with the community files. |
 | `README.md` is the Frames Engine README; the upstream one is kept as `README.ComfyUI.md` | Say what this repository is, and keep the upstream text. |
-| Added `NOTICE.md`, `PATCHES.md` and `tools/frames/` | Credits, this list, and our tools (the equality test). |
+| Added `NOTICE.md`, `PATCHES.md` and `tools/frames/` | Credits, this list, and our tools: the equality test (`equality.py`) and the script that brings in a ComfyUI release (`sync.py`). |
 
 ## Engine code
 
-None yet. Phase 1 keeps the code identical to the base.
+Every change here must keep the equality test passing: the same requests give the same pixels as upstream at the same base.
+
+| File | Change | Why |
+|---|---|---|
+| `requirements.txt` | Removed `comfyui-frontend-package` (138 MB) and `comfyui-embedded-docs` (86 MB) | FramesUI has its own interface and never shows the ComfyUI web interface or its node docs. Both were already optional in the code: the docs are skipped when missing, and the interface is replaced by the page below. Install either one again to get it back. |
+| `app/frontend_management.py` (`default_frontend_path`) | Without `comfyui-frontend-package`, serve `frames_web/` instead of exiting | Upstream stops the server when the web interface is missing. Frames Engine serves a short page that says what is running and how to get the ComfyUI interface. |
+| `main.py` | Logs "Frames Engine version: X (base ComfyUI Y)" at start, before the ComfyUI version line | Say what is running. The ComfyUI line stays, for anyone debugging against upstream. |
+| `server.py` (`/system_stats`) | Adds `frames_engine_version` | Tools can tell Frames Engine apart. `comfyui_version` stays as it is: FramesUI and community tools read it. |
+| New: `frames_engine_version.py`, `frames_web/` | The Frames Engine version and the page above | |
+
+Not changed on purpose: module names (`comfy`, `comfy_extras`), the API, the node format and `comfyui_version`. Custom nodes and workflows import and read them; renaming them would break the ecosystem and every upstream merge.
+
+Not a code change: the partner (paid cloud) nodes are turned off with the upstream flag `--offline`, which FramesUI passes when it starts the engine.

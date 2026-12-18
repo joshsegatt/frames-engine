@@ -44,6 +44,7 @@ from app.comfy_api_env import get_environment_overrides
 from app.deploy_environment import get_deploy_environment
 import node_helpers
 from comfyui_version import __version__
+import frames_engine_version
 from app.frontend_management import FrontendManager, parse_version
 from comfy_api.internal import _ComfyNodeInternal
 from app.assets.event_log import emit
@@ -812,6 +813,7 @@ class PromptServer():
                     "ram_total": ram_total,
                     "ram_free": ram_free,
                     "comfyui_version": __version__,
+                    "frames_engine_version": frames_engine_version.__version__,
                     "required_frontend_version": required_frontend_version,
                     "installed_templates_version": installed_templates_version,
                     "required_templates_version": required_templates_version,

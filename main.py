@@ -276,6 +276,7 @@ import nodes
 import comfy.model_management
 import torch
 import comfyui_version
+import frames_engine_version
 import app.logger
 import hook_breaker_ac10a0
 
@@ -706,6 +707,7 @@ def start_comfyui(asyncio_loop=None):
 if __name__ == "__main__":
     # Running directly, just start ComfyUI.
     logging.info("Python version: {}".format(sys.version))
+    logging.info("Frames Engine version: {} (base ComfyUI {})".format(frames_engine_version.__version__, comfyui_version.__version__))
     logging.info("ComfyUI version: {}".format(comfyui_version.__version__))
     for package in ("comfy-aimdo", "comfy-kitchen"):
         try:

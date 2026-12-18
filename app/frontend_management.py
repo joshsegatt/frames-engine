@@ -252,6 +252,10 @@ class FrontendManager:
     @classmethod
     def default_frontend_path(cls) -> str:
         path = cls._package_frontend_path()
+        # Frames Engine: without the ComfyUI web interface installed, serve a small page that says what this is.
+        frames_web = Path(__file__).resolve().parent.parent / "frames_web"
+        if path is None and frames_web.is_dir():
+            return str(frames_web)
         if path is None:
             logging.error(
                 f"""
