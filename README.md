@@ -15,7 +15,9 @@ Frames Engine is a fork of [ComfyUI](https://github.com/Comfy-Org/ComfyUI) that 
 
 ## Identical, with proof
 
-`tools/frames/equality.py` runs a fixed set of requests (image, edit, upscale, text, video) with fixed seeds on upstream ComfyUI and on Frames Engine at the same base, and compares the results file by file. It first measures how much the same engine differs from itself between two runs (GPUs are not always bit-exact), and Frames Engine may not differ from upstream by more than that.
+- `tools/frames/equality.py` runs a fixed set of requests (image, edit, upscale, cutout, text, video) with fixed seeds on upstream ComfyUI and on Frames Engine at the same base, and compares the decoded results. It first measures how much upstream differs from itself between two runs (GPUs are not always bit-exact), and Frames Engine may not differ from upstream by more than that. `--candidate-without comfyui_frontend_package comfyui_embedded_docs` starts Frames Engine the way it ships, without those packages. Checked against a deliberate change: making the decoded image 0.1% darker is caught.
+- `tools/frames/routes.py` calls every GET route (and the POST routes FramesUI uses) on both engines and fails if one breaks on Frames Engine; the expected differences are listed with the reason.
+- `tests-unit/frames_test/` tests our changes (the fallback page, the requirements, the version) and `sync.py` on throwaway repositories, failure paths included. Each test was checked by undoing the change it covers and seeing it fail.
 
 ## License and credits
 

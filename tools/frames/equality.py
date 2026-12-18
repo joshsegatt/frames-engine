@@ -54,7 +54,7 @@ def post(url, body):
 class Engine:
     """One engine process, started from a code folder with the given data folder, outputs in a throwaway folder."""
 
-    def __init__(self, label, code, python, data, inputs, extra):
+    def __init__(self, label, code, python, data, inputs, extra, block=()):
         self.label = label
         self.code = Path(code).resolve()
         self.port = free_port()
@@ -63,6 +63,10 @@ class Engine:
         self.log = open(self.out / "engine.log", "w", encoding="utf-8")
         args = [python, "main.py", "--port", str(self.port), "--base-directory", str(data), "--output-directory", str(self.out / "output"),
                 "--temp-directory", str(self.out), "--input-directory", str(inputs), "--disable-auto-launch", "--disable-all-custom-nodes", "--preview-method", "none", *extra]
+        if block:
+            # Start as if these packages were not installed (the way Frames Engine ships), in the same Python environment.
+            starter = "import runpy, sys\nfor name in %r:\n    sys.modules[name] = None\nsys.argv = %r\nrunpy.run_path('main.py', run_name='__main__')" % (tuple(block), args[1:])
+            args = [python, "-c", starter]
         self.proc = subprocess.Popen(args, cwd=self.code, stdout=self.log, stderr=subprocess.STDOUT)
         for _ in range(300):
             if self.proc.poll() is not None:
@@ -136,10 +140,16 @@ def difference(a, b):
     return (float(d.mean()), float(d.max()))
 
 
-def run_all(label, code, args, cases):
-    engine = Engine(label, code, args.python, args.data, args.inputs, args.engine_args)
+def run_all(label, code, args, cases, block=()):
+    engine = Engine(label, code, args.python, args.data, args.inputs, args.engine_args, block)
     got = {}
     try:
+        if block:
+            # Proof that the engine really runs without them: the Frames Engine page answers instead of the ComfyUI interface.
+            page = get(f"{engine.url}/").decode("utf-8", "replace")
+            if "Frames Engine is running" not in page:
+                raise RuntimeError(f"{label}: started with {', '.join(block)} blocked, but the Frames Engine page did not answer")
+            print(f"  {label:<10} started without {', '.join(block)}: the Frames Engine page answers", flush=True)
         for name, graph in cases.items():
             started = time.time()
             try:
@@ -171,6 +181,8 @@ def main():
     parser.add_argument("--cases", default=str(HERE / "cases"))
     parser.add_argument("--inputs", default=str(HERE / "inputs"), help="input images of the cases (default: tools/frames/inputs, all made by FramesUI)")
     parser.add_argument("--only", nargs="*", help="run only these cases")
+    parser.add_argument("--candidate-without", nargs="*", default=[], metavar="MODULE",
+                        help="start Frames Engine as if these Python modules were not installed (the shipped configuration: comfyui_frontend_package comfyui_embedded_docs)")
     parser.add_argument("engine_args", nargs="*", help="extra engine arguments, after --")
     args = parser.parse_args()
 
@@ -182,7 +194,7 @@ def main():
     print(f"{len(cases)} cases: upstream twice (noise floor), then Frames Engine", flush=True)
     base1 = run_all("upstream-1", args.base, args, cases)
     base2 = run_all("upstream-2", args.base, args, cases)
-    cand = run_all("frames", args.candidate, args, cases)
+    cand = run_all("frames", args.candidate, args, cases, args.candidate_without)
 
     report = []
     failed = False

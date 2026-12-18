@@ -10,7 +10,7 @@ Base: **ComfyUI v0.48.0** (`upstream` branch).
 |---|---|
 | Removed `.github/` (the upstream workflows, scripts and issue and PR templates) and `CODEOWNERS` | They publish releases, run bots and check a CLA with secrets that only exist in Comfy-Org, point people to ComfyUI channels and request reviews from its maintainers. Our own CI is `.github/workflows/frames-ci.yml`, and our templates come with the community files. |
 | `README.md` is the Frames Engine README; the upstream one is kept as `README.ComfyUI.md` | Say what this repository is, and keep the upstream text. |
-| Added `NOTICE.md`, `PATCHES.md` and `tools/frames/` | Credits, this list, and our tools: the equality test (`equality.py`) and the script that brings in a ComfyUI release (`sync.py`). |
+| Added `NOTICE.md`, `PATCHES.md`, `tools/frames/` and `tests-unit/frames_test/` | Credits, this list, our tools (the equality test `equality.py`, the route check `routes.py`, and `sync.py`, which brings in a ComfyUI release) and the tests of our changes, which the CI runs with the upstream tests. |
 
 ## Engine code
 
