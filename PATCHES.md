@@ -8,9 +8,9 @@ Base: **ComfyUI v0.48.0** (`upstream` branch).
 
 | Change | Why |
 |---|---|
-| Removed `.github/` (the upstream workflows, scripts and issue and PR templates) and `CODEOWNERS` | They publish releases, run bots and check a CLA with secrets that only exist in Comfy-Org, point people to ComfyUI channels and request reviews from its maintainers. Our own CI is `.github/workflows/frames-ci.yml`, and our templates come with the community files. |
+| Removed `.github/` (the upstream workflows, scripts and issue and PR templates) and `CODEOWNERS` | They publish releases, run bots and check a CLA with secrets that only exist in Comfy-Org, point people to ComfyUI channels and request reviews from its maintainers. Our own CI is `.github/workflows/frames-ci.yml`: unlike upstream, a failing unit test fails the run. Our templates come with the community files. |
 | `README.md` is the Frames Engine README; the upstream one is kept as `README.ComfyUI.md` | Say what this repository is, and keep the upstream text. |
-| Added `NOTICE.md`, `PATCHES.md`, `tools/frames/` and `tests-unit/frames_test/` | Credits, this list, our tools (the equality test `equality.py`, the route check `routes.py`, and `sync.py`, which brings in a ComfyUI release) and the tests of our changes, which the CI runs with the upstream tests. |
+| Added `NOTICE.md`, `PATCHES.md`, `tools/frames/` and `tests-unit/frames_test/` | Credits, this list, our tools (the equality test `equality.py`, the route check `routes.py`, `sync.py`, which brings in a ComfyUI release, and `ci_pytest.py`, which runs the CI tests again held to AVX2 only when a runner's CPU crashes oneDNN with an illegal instruction) and the tests of our changes, which the CI runs on their own before the upstream tests. |
 
 ## Engine code
 

@@ -27,10 +27,17 @@ jobs:
           pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements.txt
           pip install -r tests-unit/requirements.txt
+      - name: CPU
+        # Which CPU the runner got and what PyTorch sees in it: the tests below run on the CPU.
+        run: python -c "import pathlib, platform, torch; info = pathlib.Path('/proc/cpuinfo'); name = next((l.split(':', 1)[1].strip() for l in info.read_text().splitlines() if l.startswith('model name')), '') if info.exists() else platform.processor(); print(name, '|', torch.__version__, torch.backends.cpu.get_cpu_capability())"
+      - name: Frames Engine tests
+        # Our own tests run first and on their own, so a crash in an upstream test cannot hide them.
+        run: python -m pytest tests-unit/frames_test -v
       - name: Unit tests
-        run: python -m pytest tests-unit
+        # tools/frames/ci_pytest.py runs pytest again, held to AVX2, only when it crashed on an illegal CPU instruction.
+        run: python tools/frames/ci_pytest.py tests-unit --ignore=tests-unit/frames_test
       - name: Execution tests
-        run: python -m pytest tests/execution -v --skip-timing-checks
+        run: python tools/frames/ci_pytest.py tests/execution -v --skip-timing-checks
 
   launch:
     # The server must start and load every built-in node without an error, the way FramesUI starts it.
