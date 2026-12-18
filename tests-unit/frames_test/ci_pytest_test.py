@@ -1,4 +1,4 @@
-"""Frames Engine: tools/frames/ci_pytest.py retries only a crash on an illegal CPU instruction."""
+"""Frames Engine: tools/frames/ci_pytest.py retries only a crash on an illegal CPU instruction, and checks pytest's JUnit report."""
 
 import os
 import signal
@@ -43,12 +43,25 @@ def test_test_failures_and_other_crashes_are_not(code):
     assert not ci_pytest.crashed_on_cpu(code)
 
 
-def fake_runs(monkeypatch, codes):
+def write_report(path, tests=1, failures=0, errors=0, skipped=0, failed=()):
+    cases = "".join(f'<testcase classname="t" name="{name}"><failure message="x"/></testcase>' for name in failed)
+    Path(path).write_text(f'<testsuites><testsuite name="pytest" tests="{tests}" failures="{failures}" errors="{errors}" skipped="{skipped}">{cases}</testsuite></testsuites>', encoding="utf-8")
+
+
+def report_path(args):
+    return next(a.split("=", 1)[1] for a in args if a.startswith("--junitxml="))
+
+
+def fake_runs(monkeypatch, codes, report=None):
+    """pytest stand-ins: each returns the next code and, unless it crashed, writes the report pytest would."""
     calls = []
 
     def run(args, env=None):
         calls.append((env or {}).get("ONEDNN_MAX_CPU_ISA"))
-        return codes[len(calls) - 1]
+        code = codes[len(calls) - 1]
+        if not ci_pytest.crashed_on_cpu(code):
+            write_report(report_path(args), **(report or {"failures": 1 if code == 1 else 0, "failed": ["bad"] if code == 1 else ()}))
+        return code
 
     monkeypatch.setattr(ci_pytest, "run", run)
     return calls
@@ -95,3 +108,89 @@ def test_end_to_end_a_run_that_crashes_like_onednn_passes_on_the_second_run(tmp_
     assert result.returncode == 0, result.stdout + result.stderr
     assert "illegal CPU instruction" in result.stdout
     assert "1 passed" in result.stdout
+
+
+def test_exit_0_with_failures_in_the_report_fails(monkeypatch, capsys):
+    fake_runs(monkeypatch, [0], {"tests": 3, "failures": 1, "failed": ["test_x"]})
+    assert ci_pytest.main(["tests-unit"]) == 1
+    out = capsys.readouterr().out
+    assert "failed: t::test_x: x" in out and "has failures" in out
+
+
+def test_exit_0_with_errors_in_the_report_fails(monkeypatch):
+    fake_runs(monkeypatch, [0], {"tests": 3, "errors": 1})
+    assert ci_pytest.main(["tests-unit"]) == 1
+
+
+def test_exit_0_without_a_report_fails(monkeypatch, capsys):
+    monkeypatch.setattr(ci_pytest, "run", lambda args, env=None: 0)
+    assert ci_pytest.main(["tests-unit"]) == 1
+    assert "no readable JUnit report" in capsys.readouterr().out
+
+
+def test_exit_0_with_a_broken_report_fails(monkeypatch):
+    def run(args, env=None):
+        Path(report_path(args)).write_text("<testsuites><testsuite", encoding="utf-8")
+        return 0
+
+    monkeypatch.setattr(ci_pytest, "run", run)
+    assert ci_pytest.main(["tests-unit"]) == 1
+
+
+def test_exit_0_with_no_tests_in_the_report_fails(monkeypatch):
+    fake_runs(monkeypatch, [0], {"tests": 0})
+    assert ci_pytest.main(["tests-unit"]) == 1
+
+
+def test_a_clean_report_passes_and_prints_the_counts(monkeypatch, capsys):
+    fake_runs(monkeypatch, [0], {"tests": 4032, "skipped": 101})
+    assert ci_pytest.main(["tests-unit"]) == 0
+    assert "4032 tests, 0 failed, 0 errors, 101 skipped" in capsys.readouterr().out
+
+
+def test_other_exit_codes_pass_through_even_without_a_report(monkeypatch):
+    monkeypatch.setattr(ci_pytest, "run", lambda args, env=None: 4)
+    assert ci_pytest.main(["tests-unit"]) == 4
+
+
+def test_the_report_of_the_crashed_run_is_not_used(monkeypatch):
+    # The crashed run left a report with a failure; the second run writes a clean one.
+    reports = iter([{"tests": 2, "failures": 1, "failed": ["half"]}, {"tests": 2}])
+
+    def run(args, env=None):
+        write_report(report_path(args), **next(reports))
+        return 0xC000001D if env is None else 0
+
+    monkeypatch.setattr(ci_pytest, "run", run)
+    assert ci_pytest.main(["tests-unit"]) == 0
+
+
+def test_a_long_list_of_failures_is_cut(monkeypatch, capsys):
+    names = [f"t{i}" for i in range(ci_pytest.SHOW_FAILED + 5)]
+    fake_runs(monkeypatch, [1], {"tests": len(names), "failures": len(names), "failed": names})
+    assert ci_pytest.main(["tests-unit"]) == 1
+    out = capsys.readouterr().out
+    assert out.count("  failed: ") == ci_pytest.SHOW_FAILED and "and 5 more" in out
+
+
+def test_end_to_end_failures_swallowed_into_exit_0_fail_the_run(tmp_path):
+    # The danger the report guards against: a test fails, then something ends pytest with 0 before its summary.
+    (tmp_path / "conftest.py").write_text("import os\n\ndef pytest_unconfigure(config):\n    os._exit(0)\n", encoding="utf-8")
+    (tmp_path / "test_two.py").write_text("def test_ok():\n    pass\n\ndef test_bad():\n    assert False\n", encoding="utf-8")
+    plain = subprocess.run([sys.executable, "-m", "pytest", str(tmp_path), "-q", "-p", "no:cacheprovider"], capture_output=True, text=True, timeout=120)
+    assert plain.returncode == 0, "pytest alone reports success here: " + plain.stdout
+    result = subprocess.run([sys.executable, ci_pytest.__file__, str(tmp_path), "-q", "-p", "no:cacheprovider"], capture_output=True, text=True, timeout=120)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "2 tests, 1 failed" in result.stdout and "test_two::test_bad: assert False" in result.stdout
+
+
+def test_a_clean_report_left_by_the_crashed_run_does_not_count(monkeypatch):
+    # The crashed run wrote a clean report before dying; the second run exits 0 and writes none.
+    def run(args, env=None):
+        if env is None:
+            write_report(report_path(args), tests=10)
+            return 0xC000001D
+        return 0
+
+    monkeypatch.setattr(ci_pytest, "run", run)
+    assert ci_pytest.main(["tests-unit"]) == 1
