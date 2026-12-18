@@ -15,6 +15,20 @@ import subprocess
 import sys
 
 UPSTREAM_URL = "https://github.com/Comfy-Org/ComfyUI.git"
+# Packages Frames Engine leaves out of requirements.txt (see PATCHES.md). Upstream changes their versions in almost every release,
+# so that conflict is solved here: upstream's file, without these lines. Any other conflict stops for a person to look at.
+DROPPED_PACKAGES = ("comfyui-frontend-package", "comfyui-embedded-docs")
+
+
+def requirements_without_dropped():
+    git("checkout", "--theirs", "requirements.txt")
+    with open("requirements.txt", encoding="utf-8", newline="") as f:
+        lines = f.readlines()
+    kept = [line for line in lines if not line.strip().lower().startswith(DROPPED_PACKAGES)]
+    with open("requirements.txt", "w", encoding="utf-8", newline="") as f:
+        f.writelines(kept)
+    git("add", "requirements.txt")
+    return len(lines) - len(kept)
 
 
 def git(*args, check=True):
@@ -43,6 +57,13 @@ def main():
     merge = subprocess.run(["git", "merge", "--no-ff", "--no-edit", "-m", f"Bring in ComfyUI {tag}", "upstream"], capture_output=True, text=True)
     if merge.returncode != 0:
         conflicts = git("diff", "--name-only", "--diff-filter=U").splitlines()
+        if "requirements.txt" in conflicts:
+            print(f"requirements.txt: upstream's file without {', '.join(DROPPED_PACKAGES)} ({requirements_without_dropped()} lines left out)")
+            conflicts.remove("requirements.txt")
+        if not conflicts:
+            git("commit", "--no-edit")
+            print(f"main now has ComfyUI {tag}. Next: update the base in PATCHES.md, NOTICE.md and README.md, run the equality test, push.")
+            return
         print(f"Merge conflicts in {len(conflicts)} files (see PATCHES.md for why each change exists):")
         for path in conflicts:
             print(f"  {path}")
