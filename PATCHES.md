@@ -23,7 +23,9 @@ Every change here must keep the equality test passing: the same requests give th
 | `main.py` | Logs "Frames Engine version: X (base ComfyUI Y)" at start, before the ComfyUI version line | Say what is running. The ComfyUI line stays, for anyone debugging against upstream. |
 | `server.py` (`/system_stats`) | Adds `frames_engine_version` | Tools can tell Frames Engine apart. `comfyui_version` stays as it is: FramesUI and community tools read it. |
 | New: `frames_engine_version.py`, `frames_web/` | The Frames Engine version and the page above | |
+| `nodes.py` (`init_frames_nodes`, called from `init_extra_nodes`) | Loads every `frames_nodes/nodes_*.py` the way the `comfy_extras` files are loaded; a Frames node that fails to import is reported with them | Our own nodes live in our own folder, so no upstream node file changes. |
+| New: `frames_nodes/` | `FramesCrop` (Crop by Numbers), `FramesLayerOnFrames` (Layer on Every Frame) and `FramesSaveGIF` (Save GIF), in the "Frames" category | What FramesUI used to do with several nodes or outside the engine. Each gives exactly what it replaces: `FramesCrop` is the `ImageCrop` upstream marked as deprecated, kept as it is; `FramesLayerOnFrames` is `LoadImage` -> `InvertMask` -> `ImageCompositeMasked`, without copying the whole video several times; `FramesSaveGIF` is FramesUI's own GIF encoder, byte for byte, without sending every frame out as a PNG. `tests-unit/frames_test/nodes_test.py` compares each one with what it replaces. |
 
 Not changed on purpose: module names (`comfy`, `comfy_extras`), the API, the node format and `comfyui_version`. Custom nodes and workflows import and read them; renaming them would break the ecosystem and every upstream merge.
 
-Not a code change: the partner (paid cloud) nodes are turned off with the upstream flag `--offline`, which FramesUI passes when it starts the engine.
+Not a code change: the partner (paid cloud) nodes stay loaded. FramesUI hides the paid ready-made workflows by the `python_module` of those nodes, which `--offline` would take away; turning them off waits for a filter that does not need them.

@@ -2574,6 +2574,16 @@ async def init_builtin_extra_nodes():
     return import_failed
 
 
+async def init_frames_nodes():
+    """Frames Engine: our own nodes, in frames_nodes/ (every nodes_*.py), loaded like the comfy_extras ones."""
+    frames_dir = os.path.join(os.path.dirname(os.path.realpath(__file__)), "frames_nodes")
+    import_failed = []
+    for node_file in sorted(glob.glob(os.path.join(frames_dir, "nodes_*.py"))):
+        if not await load_custom_node(node_file, module_parent="frames_nodes"):
+            import_failed.append(os.path.basename(node_file))
+    return import_failed
+
+
 async def init_builtin_api_nodes():
     api_nodes_dir = os.path.join(os.path.dirname(os.path.realpath(__file__)), "comfy_api_nodes")
     api_nodes_files = sorted(glob.glob(os.path.join(api_nodes_dir, "nodes_*.py")))
@@ -2597,6 +2607,7 @@ async def init_extra_nodes(init_custom_nodes=True, init_api_nodes=True):
     await init_public_apis()
 
     import_failed = await init_builtin_extra_nodes()
+    import_failed += await init_frames_nodes()
 
     import_failed_api = []
     if init_api_nodes:
