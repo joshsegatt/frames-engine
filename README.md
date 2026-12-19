@@ -4,7 +4,7 @@ The engine of [FramesUI](https://github.com/joshsegatt/FramesUI), the open-sourc
 
 Frames Engine is a fork of [ComfyUI](https://github.com/Comfy-Org/ComfyUI) that follows it closely. The base is ComfyUI, kept as close to upstream as possible so that its updates (new models, fixes, speed) keep coming in; what belongs to FramesUI lives in small, listed layers on top. Workflows and custom nodes made for ComfyUI keep working.
 
-> **Status: phase 4.** Frames Engine **1.1.0**, based on ComfyUI **v0.48.0**, with the small changes listed in [`PATCHES.md`](PATCHES.md): no bundled web interface or node docs (about 220 MB less to install), the Frames Engine version in the log and in `/system_stats`, and our own nodes in `frames_nodes/`. The equality test gives the same pixels as upstream. FramesUI runs upstream ComfyUI by default; Frames Engine is installed and tested next to it. The plan is in the FramesUI repository: [`docs/frames-engine.md`](https://github.com/joshsegatt/FramesUI/blob/main/docs/frames-engine.md).
+> **Status: phase 4.** Frames Engine **1.1.1**, based on ComfyUI **v0.48.0**, with the small changes listed in [`PATCHES.md`](PATCHES.md): no bundled web interface or node docs (about 220 MB less to install), the Frames Engine version in the log and in `/system_stats`, and our own nodes in `frames_nodes/`. The equality test gives the same pixels as upstream. FramesUI runs upstream ComfyUI by default; Frames Engine is installed and tested next to it. The plan is in the FramesUI repository: [`docs/frames-engine.md`](https://github.com/joshsegatt/FramesUI/blob/main/docs/frames-engine.md).
 
 ## How the repository is organized
 
