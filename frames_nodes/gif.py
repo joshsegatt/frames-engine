@@ -2,7 +2,8 @@
 
 One palette for the whole clip (median cut over a 15-bit histogram), so colors do not flicker from frame to frame; 4x4
 ordered dithering, which does not crawl between frames the way error diffusion does; pixels that barely changed are
-left transparent (palette entry 255), so what stays still compresses into long runs; LZW with a minimum code size of 8.
+left transparent (palette entry 255), so what stays still compresses into long runs; LZW with a minimum code size of 8, by Pillow's C encoder, which gives the same codes as the
+JavaScript one (lzw below is the same algorithm in Python, kept for when Pillow does not give a plain block).
 
 Every rounding and tie-break follows the JavaScript one (Math.round, the first minimum, a stable sort), because FramesUI
 compares this encoder's output with its own byte for byte.
@@ -10,10 +11,12 @@ compares this encoder's output with its own byte for byte.
 
 from __future__ import annotations
 
+import io
 import math
 from typing import Sequence
 
 import numpy as np
+from PIL import Image
 
 # Above this a GIF gets heavy and the motion hardly changes: extra frames are skipped.
 GIF_MAX_FPS = 15
@@ -101,55 +104,62 @@ def nearest(colors: np.ndarray, count: int) -> np.ndarray:
     return np.argmin(dist, axis=1).astype(np.uint8)
 
 
+_DITHER: dict[tuple[int, int, float], np.ndarray] = {}
+
+
+def _dither(height: int, width: int, dither: float) -> np.ndarray:
+    """The ordered dithering offset of each pixel (HxWx1, float64), computed once per size."""
+    key = (height, width, dither)
+    if key not in _DITHER:
+        y, x = np.mgrid[0:height, 0:width]
+        _DITHER.clear()
+        _DITHER[key] = ((BAYER[((y & 3) << 2) | (x & 3)] / 16 - 0.5) * dither)[..., None]
+    return _DITHER[key]
+
+
 def index_frame(frame: np.ndarray, table: np.ndarray, dither: float = 12) -> np.ndarray:
     """Palette indices of one frame (uint8 HxWx3), with ordered dithering (dither 0 turns it off)."""
     h, w = frame.shape[:2]
+    # Each offset is (BAYER - 8) * dither / 16: with a whole dither, a multiple of 1/16, which float32 holds exactly, so the
+    # sums are the same as JavaScript's doubles (and half the memory). Any other dither stays in float64.
+    exact = float(dither).is_integer()
+    v = frame.astype(np.float32 if exact else np.float64)
     if dither:
-        y, x = np.mgrid[0:h, 0:w]
-        d = (BAYER[((y & 3) << 2) | (x & 3)] / 16 - 0.5) * dither
-    else:
-        d = np.zeros((h, w))
+        v += _dither(h, w, dither).astype(v.dtype)
     # The JavaScript shift truncates the float; after the clamp every value is 0 or more, so truncating is flooring.
-    v = np.clip(frame.astype(np.float64) + d[..., None], 0, 255).astype(np.int64)
-    return table[_keys(v)].reshape(-1)
+    np.clip(v, 0, 255, out=v)
+    c = v.astype(np.int32)
+    return table[((c[..., 0] >> 3) << 10) | ((c[..., 1] >> 3) << 5) | (c[..., 2] >> 3)].reshape(-1)
 
 
 def lzw(indices: np.ndarray) -> bytes:
-    """GIF LZW (minimum code size 8, up to 12 bits), already in sub-blocks of up to 255 bytes."""
+    """GIF LZW (minimum code size 8, up to 12 bits), already in sub-blocks of up to 255 bytes.
+
+    The loop only finds the codes and their sizes; packing them into bits happens once, with numpy (most of the time went
+    to packing byte by byte)."""
     MIN = 8
     CLEAR = 1 << MIN
     EOI = CLEAR + 1
-    out = bytearray()
-    acc = 0
-    bits = 0
     size = MIN + 1
     codes: dict[int, int] = {}
+    get = codes.get
     nxt = EOI + 1
-
-    acc |= CLEAR << bits
-    bits += size
+    sent = [CLEAR]
+    sizes = [size]
     data = indices.tobytes()
     if data:
         prefix = data[0]
         for k in data[1:]:
             key = (prefix << 8) | k
-            code = codes.get(key)
+            code = get(key)
             if code is not None:
                 prefix = code
                 continue
-            acc |= prefix << bits
-            bits += size
-            while bits >= 8:
-                out.append(acc & 255)
-                acc >>= 8
-                bits -= 8
+            sent.append(prefix)
+            sizes.append(size)
             if nxt == 4096:
-                acc |= CLEAR << bits
-                bits += size
-                while bits >= 8:
-                    out.append(acc & 255)
-                    acc >>= 8
-                    bits -= 8
+                sent.append(CLEAR)
+                sizes.append(size)
                 codes.clear()
                 nxt = EOI + 1
                 size = MIN + 1
@@ -159,16 +169,21 @@ def lzw(indices: np.ndarray) -> bytes:
                 codes[key] = nxt
                 nxt += 1
             prefix = k
-        acc |= prefix << bits
-        bits += size
-    acc |= EOI << bits
-    bits += size
-    while bits >= 8:
-        out.append(acc & 255)
-        acc >>= 8
-        bits -= 8
-    if bits > 0:
-        out.append(acc & 255)
+        sent.append(prefix)
+        sizes.append(size)
+    sent.append(EOI)
+    sizes.append(size)
+    # Codes are packed from the lowest bit up; a code shifted to its place spans at most three bytes, and codes never share
+    # a bit, so adding the bytes up is the same as joining their bits.
+    width = np.array(sizes, dtype=np.int64)
+    at = np.concatenate(([0], np.cumsum(width)[:-1]))
+    value = np.array(sent, dtype=np.int64) << (at & 7)
+    first = at >> 3
+    length = (int(width.sum()) + 7) // 8
+    packed = np.zeros(length + 3, dtype=np.int64)
+    for i in range(3):
+        packed += np.bincount(first + i, weights=(value >> (8 * i)) & 255, minlength=length + 3).astype(np.int64)
+    out = packed[:length].astype(np.uint8).tobytes()
     blocks = bytearray([MIN])
     for i in range(0, len(out), 255):
         piece = out[i : i + 255]
@@ -176,6 +191,45 @@ def lzw(indices: np.ndarray) -> bytes:
         blocks += piece
     blocks.append(0)
     return bytes(blocks)
+
+
+def _image_data(data: bytes) -> bytes | None:
+    """The LZW data of the first image in a GIF: the minimum code size byte through the 0 that ends the sub-blocks."""
+    i = 13
+    if data[10] & 0x80:
+        i += 3 * (2 << (data[10] & 7))
+    while i < len(data) and data[i] == 0x21:
+        i += 2
+        while data[i]:
+            i += 1 + data[i]
+        i += 1
+    if i >= len(data) or data[i] != 0x2C or data[i + 9] & 0x40:  # an image, not interlaced
+        return None
+    flags = data[i + 9]
+    i += 10
+    if flags & 0x80:
+        i += 3 * (2 << (flags & 7))
+    start = i
+    i += 1
+    while data[i]:
+        i += 1 + data[i]
+    return data[start : i + 1]
+
+
+def lzw_fast(indices: np.ndarray, width: int, height: int) -> bytes:
+    """lzw, by Pillow's C encoder (about 15 times faster): the image is saved as a one-image GIF and its data taken out.
+
+    optimize=False keeps the indices as they are and interlace=False keeps the rows in order (both are on by default).
+    Anything else than a plain block with a minimum code size of 8 goes to lzw."""
+    try:
+        im = Image.frombuffer("P", (width, height), np.ascontiguousarray(indices, dtype=np.uint8).tobytes(), "raw", "P", 0, 1)
+        im.putpalette(bytes(768))
+        buf = io.BytesIO()
+        im.save(buf, "GIF", optimize=False, interlace=False)
+        block = _image_data(buf.getvalue())
+    except Exception:
+        block = None
+    return block if block and block[0] == 8 else lzw(indices)
 
 
 def _le(n: int) -> bytes:
@@ -220,6 +274,6 @@ def encode_gif(frames: Sequence[np.ndarray], delays: Sequence[int], dither: floa
         # descriptor without a local palette.
         delay = delays[i] if i < len(delays) else 10
         parts.append(bytes([0x21, 0xF9, 4, 0x05 if i else 0x04]) + _le(delay) + bytes([255, 0, 0x2C, 0, 0, 0, 0]) + _le(width) + _le(height) + bytes([0]))
-        parts.append(lzw(sent))
+        parts.append(lzw_fast(sent, width, height))
     parts.append(b"\x3b")
     return b"".join(parts)

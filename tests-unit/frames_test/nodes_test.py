@@ -67,6 +67,66 @@ def test_lzw_decodes_back_to_the_indices():
         assert decode_lzw(gif.lzw(indices)) == indices.tolist()
 
 
+LZW_CASES = {
+    "empty": np.zeros(0, np.uint8),
+    "one": np.array([200], np.uint8),
+    "flat": np.full(9000, 7, np.uint8),
+    "noise": np.random.default_rng(5).integers(0, 256, 70000).astype(np.uint8),
+    "few": np.random.default_rng(6).integers(250, 256, 50000).astype(np.uint8),
+}
+
+
+@pytest.mark.parametrize("name", list(LZW_CASES))
+def test_pillow_lzw_gives_the_same_codes(name, monkeypatch):
+    # Pillow's C encoder is used for speed; it has to give the very bytes of the Python one (and of FramesUI's), without
+    # falling back to it.
+    indices = LZW_CASES[name]
+    if not len(indices):
+        return
+    # A GIF side is at most 65535 pixels (past that Pillow refuses and the Python LZW is used).
+    sizes = [(w, len(indices) // w) for w in (1, 7, 100, len(indices)) if len(indices) % w == 0 and max(w, len(indices) // w) <= 65535]
+    want = gif.lzw(indices)
+
+    def slow(_):
+        raise AssertionError("fell back to the Python LZW")
+
+    monkeypatch.setattr(gif, "lzw", slow)
+    for width, height in sizes:
+        assert gif.lzw_fast(indices, width, height) == want, (width, height)
+
+
+def test_pillow_lzw_falls_back_to_python_when_pillow_fails_or_interlaces(monkeypatch):
+    indices = LZW_CASES["noise"][:4096]
+    want = gif.lzw(indices)
+
+    def broken(*a, **k):
+        raise OSError("no GIF writer")
+
+    with monkeypatch.context() as m:
+        m.setattr(gif.Image.Image, "save", broken)
+        assert gif.lzw_fast(indices, 64, 64) == want
+    with monkeypatch.context() as m:
+        m.setattr(gif, "_image_data", lambda data: b"\x07\x00")
+        assert gif.lzw_fast(indices, 64, 64) == want
+    # An interlaced image has its rows in another order: not taken.
+    real_save = gif.Image.Image.save
+    with monkeypatch.context() as m:
+        m.setattr(gif.Image.Image, "save", lambda self, fp, fmt, **k: real_save(self, fp, fmt, **{**k, "interlace": True}))
+        assert gif.lzw_fast(indices, 64, 64) == want
+
+
+def test_dither_in_float32_is_the_float64_sum():
+    rng = np.random.default_rng(7)
+    frame = rng.integers(0, 256, (37, 23, 3)).astype(np.uint8)
+    table = rng.integers(0, 255, 32768).astype(np.uint8)
+    y, x = np.mgrid[0:37, 0:23]
+    for dither in (12, 7, 3.5, 0):
+        d = (gif.BAYER[((y & 3) << 2) | (x & 3)] / 16 - 0.5) * dither
+        v = np.clip(frame.astype(np.float64) + d[..., None], 0, 255).astype(np.int64)
+        want = table[((v[..., 0] >> 3) << 10) | ((v[..., 1] >> 3) << 5) | (v[..., 2] >> 3)].reshape(-1)
+        assert np.array_equal(gif.index_frame(frame, table, dither), want), dither
+
+
 def decode_lzw(data):
     assert data[0] == 8
     raw, i = bytearray(), 1
