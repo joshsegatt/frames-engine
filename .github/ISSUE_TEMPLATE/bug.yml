@@ -1,0 +1,52 @@
+name: Bug in Frames Engine
+description: Something in the engine does not work. App problems (screens, buttons, downloads) go to FramesUI.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. If the same workflow also fails on upstream ComfyUI at the same base, please report it to [ComfyUI](https://github.com/Comfy-Org/ComfyUI/issues): the fix reaches us with their next release.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      description: The steps, and the workflow if there is one (drag the .json or the .png here).
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: 'The first lines of the engine log say it, such as "Frames Engine version: 1.1.1 (base ComfyUI 0.48.0)". In FramesUI, Settings has Copy diagnostics.'
+    validations:
+      required: true
+  - type: input
+    id: card
+    attributes:
+      label: Graphics card and system
+      placeholder: RTX 5070 Ti 16 GB, Windows 11
+    validations:
+      required: true
+  - type: dropdown
+    id: upstream
+    attributes:
+      label: Does it also happen on upstream ComfyUI?
+      options:
+        - I did not try
+        - No, only on Frames Engine
+        - Yes, on upstream too
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The engine log around the error. Remove anything private, such as your user name in paths.
+      render: text

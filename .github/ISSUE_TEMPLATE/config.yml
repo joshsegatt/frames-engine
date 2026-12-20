@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or idea
+    url: https://github.com/joshsegatt/frames-engine/discussions
+    about: Ask, or propose a Frames node, before writing code.
+  - name: Problem with the FramesUI app
+    url: https://github.com/joshsegatt/FramesUI/issues
+    about: Screens, buttons, downloads, the installer and anything you see in the app.
+  - name: Security problem
+    url: https://github.com/joshsegatt/frames-engine/security/advisories/new
+    about: Report it privately, not in a public issue.
