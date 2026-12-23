@@ -93,6 +93,24 @@ def test_a_silent_still_shot_measures_as_nothing(tmp_path):
 # Drawing
 
 
+def test_a_lone_black_frame_becomes_the_one_before_it():
+    lit = [np.full((16, 16, 3), 60 + i, np.uint8) for i in range(12)]
+    black = np.zeros((16, 16, 3), np.uint8)
+
+    def tone(frames):
+        return [int(f[0, 0, 0]) for f in montage.without_dropouts(frames)]
+
+    assert tone(lit[:4] + [black] + lit[5:]) == [60, 61, 62, 63, 63, *range(65, 72)]
+    assert tone(lit[:4] + [black, black] + lit[6:])[3:7] == [63, 63, 63, 66]
+    # A cut to black, a fade in, a fade out and a dark scene are meant: they stay.
+    assert tone(lit[:4] + [black] * 3 + lit[7:])[4:7] == [0, 0, 0]
+    assert tone([black] + lit[1:])[0] == 0
+    assert tone(lit[:11] + [black])[-1] == 0
+    night = np.full((16, 16, 3), 10, np.uint8)
+    assert tone([night, black, night]) == [10, 0, 10]
+    assert montage.without_dropouts([]) == []
+
+
 def test_a_plain_edit_is_the_shot_itself(tmp_path):
     clip = video(tmp_path / "a.mp4", jump=10)
     source, _ = montage.read_frames(clip)

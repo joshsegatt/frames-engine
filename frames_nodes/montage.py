@@ -27,6 +27,26 @@ MAX_FRAMES = 60 * 60 * 5
 # Reading
 
 
+def without_dropouts(frames: list[np.ndarray]) -> list[np.ndarray]:
+    """One or two all-black frames between bright ones become the frame before them.
+
+    Wan 2.2 sometimes draws them in the middle of fast anime action (its latent decodes the same way in every precision):
+    in the film they read as a glitch, and they count as a flash nobody asked for. A real cut to black is longer."""
+    dark = [float(f[::8, ::8].mean()) < 5 for f in frames]
+    out, i = list(frames), 0
+    while i < len(out):
+        if not dark[i]:
+            i += 1
+            continue
+        end = i
+        while end < len(out) and dark[end]:
+            end += 1
+        if i and end < len(out) and end - i <= 2 and min(float(out[i - 1][::8, ::8].mean()), float(out[end][::8, ::8].mean())) > 15:
+            out[i:end] = [out[i - 1]] * (end - i)
+        i = end
+    return out
+
+
 def read_frames(path: str) -> tuple[list[np.ndarray], float]:
     """Every frame (uint8 HxWx3) and the frame rate."""
     with av.open(path) as c:
@@ -38,7 +58,7 @@ def read_frames(path: str) -> tuple[list[np.ndarray], float]:
         rate = float(s.average_rate or s.guessed_rate or 24)
     if not frames:
         raise ValueError("No frames in this video")
-    return frames, rate
+    return without_dropouts(frames), rate
 
 
 def read_sound(path: str) -> np.ndarray | None:
