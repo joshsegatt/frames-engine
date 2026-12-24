@@ -110,10 +110,10 @@ def motion_of(frames: list[np.ndarray]) -> tuple[list[float], list[list[float]]]
 
 
 def loudness(sound: np.ndarray, step: int = RATE // 50) -> list[float]:
-    """The volume (RMS) of every 20 ms."""
+    """The volume (RMS) of every 20 ms, both channels counted: mixed to mono first, opposite channels cancel and sound reads as silence."""
     n = len(sound) // step
-    mono = sound[: n * step].mean(axis=1).reshape(n, step)
-    return [round(float(v), 5) for v in np.sqrt((mono**2).mean(axis=1))]
+    power = (sound[: n * step] ** 2).mean(axis=1).reshape(n, step).mean(axis=1)
+    return [round(float(v), 5) for v in np.sqrt(power)]
 
 
 def facts(path: str) -> dict[str, Any]:
@@ -209,7 +209,7 @@ def read_edit(raw: Any, shots: int, layers: int = 0) -> Edit:
                 src=int(_num(s.get("src"), 0, shots - 1, f"{at}.src")),
                 start=_num(s.get("from"), 0, 3600, f"{at}.from"),
                 end=_num(s.get("to"), 0, 3600, f"{at}.to"),
-                n=int(_num(s.get("n"), 1, 3000, f"{at}.n")),
+                n=int(_num(s.get("n"), 1, MAX_FRAMES, f"{at}.n")),
                 hold=int(_num(s.get("hold", 1), 1, 12, f"{at}.hold")),
                 zoom=_pair(s.get("zoom"), 1, 1, 3, f"{at}.zoom"),
                 at=_pair(s.get("at"), 0.5, 0, 1, f"{at}.at"),

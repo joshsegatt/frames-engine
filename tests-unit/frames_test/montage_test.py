@@ -324,3 +324,18 @@ def test_a_shot_made_again_under_the_same_name_is_not_taken_from_the_cache(folde
     assert before == FramesEditFilm.fingerprint_inputs(names, "{}") != FramesEditFilm.fingerprint_inputs(names, "[]")
     video(p, seconds=1)
     assert FramesEditFilm.fingerprint_inputs(names, "{}") != before
+
+
+def test_opposite_stereo_channels_are_as_loud_as_equal_ones():
+    x = (np.sin(2 * np.pi * 440 * np.arange(48000) / 48000) * 0.4).astype(np.float32)
+    same, opposite = montage.loudness(np.stack([x, x], 1)), montage.loudness(np.stack([x, -x], 1))
+    assert same == opposite and min(same) > 0.25
+    assert montage.loudness(np.stack([x, x * 0], 1))[10] == pytest.approx(same[10] / math.sqrt(2), abs=1e-3)
+    assert max(montage.loudness(np.zeros((48000, 2), np.float32))) == 0
+
+
+def test_a_hold_can_be_as_long_as_the_film():
+    one = {"src": 0, "from": 0, "to": 0, "n": 3001}
+    assert edit_of([one]).frames == 3001
+    with pytest.raises(ValueError):
+        edit_of([{**one, "n": montage.MAX_FRAMES + 1}])
